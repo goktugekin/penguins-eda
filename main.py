@@ -1,0 +1,134 @@
+"""Palmer Penguins ölçümlerini temizle, özetle ve görselleştir."""
+
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent
+MEASUREMENTS = {
+    "bill_length_mm": "Gaga uzunluğu (mm)",
+    "bill_depth_mm": "Gaga derinliği (mm)",
+    "flipper_length_mm": "Yüzgeç uzunluğu (mm)",
+    "body_mass_g": "Vücut kütlesi (g)",
+}
+COLORS = {"Adelie": "#12677B", "Chinstrap": "#A34331", "Gentoo": "#5F4690"}
+
+
+def clean_data(raw):
+    data = raw.copy()
+    for column in ("species", "island", "sex"):
+        data[column] = data[column].astype("string").str.strip().replace("", pd.NA)
+    data["sex"] = data["sex"].str.lower().fillna("unknown")
+    data[list(MEASUREMENTS)] = data[list(MEASUREMENTS)].apply(
+        pd.to_numeric, errors="coerce"
+    )
+    values = data[list(MEASUREMENTS)]
+    valid = np.isfinite(values).all(axis=1) & (values > 0).all(axis=1)
+    return data.loc[valid].dropna(subset=["species", "island"]).copy()
+
+
+def save_figure(fig, path):
+    fig.savefig(path, dpi=160, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def make_figures(data, correlations, destination):
+    style = {
+        "font.size": 11,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.titleweight": "bold",
+        "axes.labelcolor": "#263449",
+        "text.color": "#182638",
+    }
+    with plt.rc_context(style):
+        fig, ax = plt.subplots(figsize=(7, 4.3), layout="constrained")
+        species_counts = data["species"].value_counts().sort_index()
+        bars = ax.bar(species_counts.index, species_counts, color=[
+            COLORS[name] for name in species_counts.index
+        ], width=0.58)
+        ax.bar_label(bars, padding=4)
+        ax.set_ylim(0, species_counts.max() * 1.17)
+        ax.set(title="Türlere göre gözlem sayısı", ylabel="Gözlem sayısı")
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", alpha=0.2)
+        save_figure(fig, destination / "species_counts.png")
+
+        fig, ax = plt.subplots(figsize=(7, 4.8), layout="constrained")
+        for name, group in data.groupby("species", sort=True):
+            ax.scatter(group["flipper_length_mm"], group["body_mass_g"],
+                       label=name, color=COLORS[name], alpha=0.68, s=24)
+        ax.set(title="Yüzgeç uzunluğu ve vücut kütlesi",
+               xlabel=MEASUREMENTS["flipper_length_mm"],
+               ylabel=MEASUREMENTS["body_mass_g"])
+        ax.legend(title="Tür", frameon=False)
+        ax.set_axisbelow(True)
+        ax.grid(alpha=0.2)
+        save_figure(fig, destination / "flipper_vs_mass.png")
+
+        fig, axes = plt.subplots(2, 2, figsize=(8, 6), layout="constrained")
+        fig.suptitle("Fiziksel ölçümlerin dağılımı", fontweight="bold")
+        for ax, (column, label) in zip(axes.flat, MEASUREMENTS.items()):
+            ax.hist(data[column], bins=16, color="#12677B", edgecolor="white")
+            ax.set(xlabel=label, ylabel="Gözlem sayısı")
+            ax.set_axisbelow(True)
+            ax.grid(axis="y", alpha=0.2)
+        save_figure(fig, destination / "measurement_distributions.png")
+
+        fig, ax = plt.subplots(figsize=(7.8, 5.2), layout="constrained")
+        image = ax.imshow(correlations, cmap="RdBu_r", vmin=-1, vmax=1)
+        short_names = ["Gaga uzunluğu", "Gaga derinliği", "Yüzgeç uzunluğu", "Vücut kütlesi"]
+        ax.set_xticks(range(len(short_names)), short_names, rotation=32, ha="right")
+        ax.set_yticks(range(len(short_names)), short_names)
+        for (row, col), value in np.ndenumerate(correlations.to_numpy()):
+            color = "white" if abs(value) > 0.62 else "#182638"
+            ax.text(col, row, f"{value:.2f}", ha="center", va="center", color=color)
+        ax.set_title("Fiziksel ölçümler arasında Pearson korelasyonu")
+        fig.colorbar(image, ax=ax, shrink=0.84, label="Pearson r")
+        save_figure(fig, destination / "correlations.png")
+
+
+def main():
+    raw = pd.read_csv(ROOT / "data" / "penguins.csv")
+    data = clean_data(raw)
+    measurements = data[list(MEASUREMENTS)]
+    correlations = measurements.corr(method="pearson")
+    by_species = data.groupby("species").agg(
+        observations=("species", "size"),
+        mean_body_mass_g=("body_mass_g", "mean"),
+        mean_flipper_length_mm=("flipper_length_mm", "mean"),
+        mean_bill_length_mm=("bill_length_mm", "mean"),
+        mean_bill_depth_mm=("bill_depth_mm", "mean"),
+    )
+    missing = {
+        "raw_rows": len(raw),
+        "clean_rows": len(data),
+        "excluded_rows": len(raw) - len(data),
+        "raw_missing_by_column": raw.isna().sum().to_dict(),
+        "raw_exact_duplicates": int(raw.duplicated().sum()),
+        "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
+    }
+    out = ROOT / "results"
+    out.mkdir(exist_ok=True)
+    data.to_csv(out / "penguins_clean.csv", index=False)
+    measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
+    by_species.round(3).to_csv(out / "species_summary.csv")
+    pd.crosstab(data["island"], data["species"]).to_csv(out / "island_by_species.csv")
+    correlations.round(4).to_csv(out / "correlations.csv", index_label="measurement")
+    (out / "data_quality.json").write_text(
+        json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    make_figures(data, correlations, out)
+    print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
+    print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
+    print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: "
+          f"{correlations.loc['flipper_length_mm', 'body_mass_g']:.3f}")
+
+
+if __name__ == "__main__":
+    main()

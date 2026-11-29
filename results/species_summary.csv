@@ -1,0 +1,4 @@
+species,observations,mean_body_mass_g,mean_flipper_length_mm,mean_bill_length_mm,mean_bill_depth_mm
+Adelie,151,3700.662,189.954,38.791,18.346
+Chinstrap,68,3733.088,195.824,48.834,18.421
+Gentoo,123,5076.016,217.187,47.505,14.982
