@@ -28,13 +28,18 @@ def clean_data(raw):
     return clean_with_audit(raw)[0]
 
 
-def clean_with_audit(raw):
+def clean_with_audit(raw, decimal_mark="."):
     data = raw.copy()
     for column in ("species", "island", "sex"):
         data[column] = data[column].astype("string").str.strip().replace("", pd.NA)
     data["sex"] = data["sex"].str.lower().fillna("unknown")
     columns = list(MEASUREMENTS)
-    data[columns] = data[columns].apply(pd.to_numeric, errors="coerce")
+    measurements = data[columns]
+    if decimal_mark == ",":
+        measurements = measurements.apply(
+            lambda column: column.astype("string").str.replace(",", ".", regex=False)
+        )
+    data[columns] = measurements.apply(pd.to_numeric, errors="coerce")
     values = data[columns].to_numpy(dtype=float, na_value=np.nan)
     finite = np.isfinite(values)
     reasons = {
@@ -225,14 +230,14 @@ def verify_manifest(path):
     return len(digests), problems
 
 
-def write_manifest(destination, source_hash, output_names, no_plots):
+def write_manifest(destination, source_hash, output_names, options):
     files = {}
     for name in output_names:
         with (destination / name).open("rb") as artifact:
             files[name] = hashlib.file_digest(artifact, "sha256").hexdigest()
     manifest = {
         "input_sha256": source_hash,
-        "options": {"no_plots": no_plots},
+        "options": options,
         "versions": {
             "python": platform.python_version(),
             "numpy": np.__version__,
@@ -276,7 +281,21 @@ def main(argv=None):
         "--overwrite", action="store_true",
         help="Seçilen çıktı klasöründeki mevcut analiz dosyalarını değiştir.",
     )
+    parser.add_argument(
+        "--delimiter", choices=("comma", "semicolon", "tab"),
+        help="Özel girdi dosyasındaki sütun ayırıcı (varsayılan: comma).",
+    )
+    parser.add_argument(
+        "--decimal", choices=("dot", "comma"),
+        help="Özel girdi dosyasındaki ondalık işareti (varsayılan: dot).",
+    )
     args = parser.parse_args(argv)
+    if (args.delimiter is not None or args.decimal is not None) and args.input is None:
+        parser.error("--delimiter ve --decimal için --input belirtmelisin.")
+    delimiter_name = args.delimiter or "comma"
+    decimal_name = args.decimal or "dot"
+    separator = {"comma": ",", "semicolon": ";", "tab": "\t"}[delimiter_name]
+    decimal_mark = "," if decimal_name == "comma" else "."
 
     if args.verify_manifest is not None:
         if args.input is not None or args.output_dir is not None or (
@@ -311,9 +330,9 @@ def main(argv=None):
         if args.manifest:
             source_bytes = source.read_bytes()
             source_hash = hashlib.sha256(source_bytes).hexdigest()
-            raw = pd.read_csv(io.BytesIO(source_bytes), encoding="utf-8-sig")
+            raw = pd.read_csv(io.BytesIO(source_bytes), encoding="utf-8-sig", sep=separator)
         else:
-            raw = pd.read_csv(source, encoding="utf-8-sig")
+            raw = pd.read_csv(source, encoding="utf-8-sig", sep=separator)
     except (OSError, UnicodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         parser.error(f"CSV okunamadı: {source} ({exc})")
     required = ("species", "island", "sex", *MEASUREMENTS)
@@ -322,7 +341,7 @@ def main(argv=None):
         parser.error("CSV'de eksik sütunlar: " + ", ".join(missing_columns))
     if raw.empty:
         parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
-    data, audit = clean_with_audit(raw)
+    data, audit = clean_with_audit(raw, decimal_mark)
     missing = {
         "raw_rows": len(raw),
         "clean_rows": len(data),
@@ -375,7 +394,11 @@ def main(argv=None):
     if not args.no_plots:
         make_figures(data, correlations, out)
     if args.manifest:
-        write_manifest(out, source_hash, output_names, args.no_plots)
+        write_manifest(out, source_hash, output_names, {
+            "no_plots": args.no_plots,
+            "delimiter": delimiter_name,
+            "decimal": decimal_name,
+        })
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
     print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
     print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: "

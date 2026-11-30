@@ -208,7 +208,9 @@ class ManifestTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["options"], {"no_plots": True})
+            self.assertEqual(manifest["options"], {
+                "no_plots": True, "delimiter": "comma", "decimal": "dot",
+            })
             source = ROOT / "data" / "penguins.csv"
             self.assertEqual(manifest["input_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
             self.assertEqual(set(manifest["output_sha256"]), REPORTS)
@@ -292,3 +294,29 @@ class SpeciesCorrelationTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0][2], -1.0)
         self.assertTrue(pd.isna(rows[1][2]))
         self.assertTrue(pd.isna(rows[2][2]))
+
+
+class CsvDialectTests(unittest.TestCase):
+    def test_semicolon_and_decimal_comma_preserve_good_rows_next_to_bad_values(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "excel.csv"
+            source.write_text(
+                "species;island;sex;bill_length_mm;bill_depth_mm;flipper_length_mm;body_mass_g\n"
+                "Adelie;Island;female;31,2;17,1;190;3500\n"
+                "Adelie;Island;female;bozuk;18,5;193;3600\n",
+                encoding="utf-8",
+            )
+            out = Path(tmp) / "report"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "main.py"), "--input", str(source),
+                 "--delimiter", "semicolon", "--decimal", "comma", "--output-dir", str(out),
+                 "--no-plots", "--manifest"], capture_output=True, text=True, timeout=60
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            clean = pd.read_csv(out / "penguins_clean.csv")
+            self.assertEqual(clean["bill_length_mm"].tolist(), [31.2])
+            quality = json.loads((out / "data_quality.json").read_text(encoding="utf-8"))
+            self.assertEqual(quality["excluded_rows"], 1)
+            manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["options"]["decimal"], "comma")
+            self.assertEqual(manifest["options"]["delimiter"], "semicolon")
