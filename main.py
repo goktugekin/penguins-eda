@@ -123,7 +123,20 @@ def markdown_cell(value):
     return "".join(f"&#{ord(char)};" if char in special else char for char in text)
 
 
-def write_summary(destination, quality, species, correlations):
+def within_species_correlations(data):
+    pairs = []
+    for name, group in data.groupby("species", sort=True):
+        x = group["flipper_length_mm"]
+        y = group["body_mass_g"]
+        count = len(group)
+        coefficient = float("nan")
+        if count >= 3 and x.nunique() > 1 and y.nunique() > 1:
+            coefficient = x.corr(y)
+        pairs.append((name, count, coefficient))
+    return pairs
+
+
+def write_summary(destination, quality, species, correlations, data):
     lines = [
         "# Palmer Penguins analiz özeti",
         "",
@@ -151,8 +164,19 @@ def write_summary(destination, quality, species, correlations):
         if np.isfinite(coefficient)
         else "Yüzgeç uzunluğu ile kütle arasındaki korelasyon bu veride hesaplanamadı."
     )
-    lines.extend(["", "## Korelasyon", "", summary,
-                  "Bu değer nedensellik göstermez.", ""])
+    lines.extend([
+        "", "## Korelasyon", "", summary, "",
+        "| Tür | Kayıt | Tür içi Pearson r |",
+        "| --- | ---: | ---: |",
+    ])
+    for name, count, coefficient in within_species_correlations(data):
+        display = f"{coefficient:.3f}" if np.isfinite(coefficient) else "Hesaplanamadı"
+        lines.append(f"| {markdown_cell(name)} | {count} | {display} |")
+    lines.extend([
+        "", "Tür içi katsayılar en az üç kayıt ve her iki ölçümde değişkenlik gerektirir.",
+        "Genel katsayı türlerin birbirinden farklı ölçüm dağılımlarını da yansıtabilir.",
+        "Bu değerler nedensellik göstermez.", "",
+    ])
     (destination / "analysis_summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -347,7 +371,7 @@ def main(argv=None):
     (out / "data_quality.json").write_text(
         json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    write_summary(out, missing, by_species, correlations)
+    write_summary(out, missing, by_species, correlations, data)
     if not args.no_plots:
         make_figures(data, correlations, out)
     if args.manifest:
