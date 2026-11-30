@@ -36,6 +36,16 @@ python3.12 -m venv .venv
 
 Çıktılar her çalıştırmada **results/** klasörüne yazılır.
 
+Varsayılan çıktıları değiştirmeden deneme çalıştırmak için ayrı bir klasör seçebilirsin:
+
+~~~bash
+./.venv/bin/python main.py --output-dir runs/deneme
+~~~
+
+Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --output-dir runs/deneme` olarak çalıştır. Yalnızca CSV ve JSON raporları gerekiyorsa komuta `--no-plots` ekle. Ayrı klasör seçildiğinde `results/` altındaki örnek dosyalara yazılmaz.
+
+Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` komutunu çalıştırarak temizleme ve rapor üretimini test edebilirsin.
+
 ## Çıktılar
 
 - [Temiz veri](results/penguins_clean.csv) ve [veri kalitesi raporu](results/data_quality.json)

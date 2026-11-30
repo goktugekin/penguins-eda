@@ -1,5 +1,6 @@
 """Palmer Penguins ölçümlerini temizle, özetle ve görselleştir."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -93,7 +94,18 @@ def make_figures(data, correlations, destination):
         save_figure(fig, destination / "correlations.png")
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output-dir", type=Path, default=ROOT / "results",
+        help="Çıktı klasörü (varsayılan: proje içindeki results/).",
+    )
+    parser.add_argument(
+        "--no-plots", action="store_true",
+        help="PNG üretmeden yalnızca CSV ve JSON raporlarını yaz.",
+    )
+    args = parser.parse_args(argv)
+
     raw = pd.read_csv(ROOT / "data" / "penguins.csv")
     data = clean_data(raw)
     measurements = data[list(MEASUREMENTS)]
@@ -113,8 +125,8 @@ def main():
         "raw_exact_duplicates": int(raw.duplicated().sum()),
         "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
     }
-    out = ROOT / "results"
-    out.mkdir(exist_ok=True)
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
     data.to_csv(out / "penguins_clean.csv", index=False)
     measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
     by_species.round(3).to_csv(out / "species_summary.csv")
@@ -123,7 +135,8 @@ def main():
     (out / "data_quality.json").write_text(
         json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    make_figures(data, correlations, out)
+    if not args.no_plots:
+        make_figures(data, correlations, out)
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
     print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
     print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: "
