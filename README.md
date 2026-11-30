@@ -62,6 +62,14 @@ Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` 
 
 `--validate-only` temizleme kurallarını çalıştırır ve veri kalitesi raporunu standart çıktıya JSON olarak yazar. Grafik, CSV veya başka bir dosya oluşturmaz; `--output-dir` gerekmez. Geçerli kayıt yoksa rapor yine JSON olarak döner, fakat çıkış kodu 2 olur. Dosya okunamıyorsa, başlık dışında kayıt yoksa veya sütunlar eksikse komut hata verir.
 
+## Bir çalıştırmayı doğrula
+
+`--manifest` seçeneği analiz çıktılarının yanına `run_manifest.json` ekler. Dosya kullanılan Python ve kütüphane sürümlerini, grafik seçeneğini, girdinin SHA-256 özetini ve bu çalıştırmada üretilen dosyaların SHA-256 özetlerini listeler. Yerel dosya yolları ve veri içeriği rapora eklenmez. Örneğin:
+
+~~~bash
+./.venv/bin/python main.py --no-plots --manifest --output-dir runs/dogrulama
+~~~
+
 ## Çıktılar
 
 - [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ve korelasyon. Grafikler kapalıyken de üretilir.
