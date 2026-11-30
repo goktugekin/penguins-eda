@@ -75,3 +75,61 @@ class ReportTests(unittest.TestCase):
                     self.assertEqual((quality["raw_rows"], quality["clean_rows"],
                                       quality["retained_unknown_sex"]), (344, 342, 9))
                     self.assertEqual(len(pd.read_csv(output / "penguins_clean.csv")), 342)
+
+
+class CustomInputTests(unittest.TestCase):
+    def test_custom_csv_generates_reports_for_additional_species(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "my penguins.csv"
+            columns = ["species", "island", "sex", *MEASUREMENTS]
+            pd.DataFrame([
+                ["Other", "Island", "unknown", 30, 15, 190, 3200],
+                ["Adelie", "Island", "female", 35, 18, 200, 3500],
+            ], columns=columns).to_csv(source, index=False, encoding="utf-8-sig")
+            out = Path(tmp) / "custom-output"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "main.py"), "--input", str(source),
+                 "--output-dir", str(out)], capture_output=True, text=True, timeout=60
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual({file.name for file in out.iterdir()}, REPORTS | PLOTS)
+            clean = pd.read_csv(out / "penguins_clean.csv")
+            self.assertEqual(clean["species"].tolist(), ["Other", "Adelie"])
+
+    def test_invalid_csv_fails_without_writing_reports(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases = [
+                ("missing.csv", None, "CSV okunamadı"),
+                ("columns.csv", "species,island\nAdelie,Island\n", "eksik sütunlar"),
+                ("empty.csv", "species,island,sex," + ",".join(MEASUREMENTS) + "\n",
+                 "geçerli gözlem yok"),
+            ]
+            for name, content, expected in cases:
+                with self.subTest(name=name):
+                    source = root / name
+                    if content is not None:
+                        source.write_text(content, encoding="utf-8")
+                    out = root / "must-not-exist"
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "main.py"), "--input", str(source),
+                         "--output-dir", str(out)], capture_output=True, text=True, timeout=60
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(out.exists())
+
+    def test_custom_csv_requires_separate_output_and_cannot_overwrite_input(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "penguins_clean.csv"
+            source.write_text("private input\n", encoding="utf-8")
+            for flags, expected in (([], "--output-dir belirtmelisin"),
+                                    (["--output-dir", tmp], "aynı olamaz")):
+                with self.subTest(flags=flags):
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "main.py"), "--input", str(source), *flags],
+                        capture_output=True, text=True, timeout=60
+                    )
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(expected, result.stderr)
+                    self.assertEqual(source.read_text(encoding="utf-8"), "private input\n")

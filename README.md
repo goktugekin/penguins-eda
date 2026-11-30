@@ -46,6 +46,14 @@ Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --outpu
 
 Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` komutunu çalıştırarak temizleme ve rapor üretimini test edebilirsin.
 
+## Kendi CSV dosyanı analiz et
+
+~~~bash
+./.venv/bin/python main.py --input verilerim.csv --output-dir runs/kendi-verim
+~~~
+
+Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` ile kullan. Dosya UTF-8, virgülle ayrılmış ve şu başlıklara sahip olmalı: `species`, `island`, `sex`, `bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`. Ek sütunlar korunur. `sex` sütunundaki boş değerler `unknown` olarak tutulur. Özel bir CSV kullandığında çıktı klasörünü ayrıca belirtmen gerekir; örnek raporlar varsayılan olarak değiştirilmez.
+
 ## Çıktılar
 
 - [Temiz veri](results/penguins_clean.csv) ve [veri kalitesi raporu](results/data_quality.json)
