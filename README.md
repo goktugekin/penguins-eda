@@ -56,7 +56,9 @@ GitHub Actions aynı sabit bağımlılıklarla testleri Linux ve Windows üzerin
 ./.venv/bin/python main.py --input verilerim.csv --output-dir runs/kendi-verim
 ~~~
 
-Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` ile kullan. Dosya UTF-8, virgülle ayrılmış ve şu başlıklara sahip olmalı: `species`, `island`, `sex`, `bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`. Ek sütunlar korunur. `sex` sütunundaki boş değerler `unknown` olarak tutulur. Özel bir CSV kullandığında çıktı klasörünü ayrıca belirtmen gerekir; örnek raporlar varsayılan olarak değiştirilmez.
+Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` ile kullan. Dosya UTF-8 ve şu başlıklara sahip olmalı: `species`, `island`, `sex`, `bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`. Ek sütunlar korunur. `sex` sütunundaki boş değerler `unknown` olarak tutulur. Özel bir CSV kullandığında çıktı klasörünü ayrıca belirtmen gerekir; örnek raporlar varsayılan olarak değiştirilmez.
+
+Varsayılan sütun ayırıcı virgül, ondalık işareti noktadır. Excel’den noktalı virgülle ayrılmış ve ondalık virgül kullanan bir dosya aldıysan komuta `--delimiter semicolon --decimal comma` ekle. Sekmeyle ayrılmış dosya için `--delimiter tab` kullan.
 
 ## Dosya yazmadan ön kontrol
 
