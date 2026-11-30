@@ -54,6 +54,14 @@ Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` kom
 
 Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` ile kullan. Dosya UTF-8, virgülle ayrılmış ve şu başlıklara sahip olmalı: `species`, `island`, `sex`, `bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`. Ek sütunlar korunur. `sex` sütunundaki boş değerler `unknown` olarak tutulur. Özel bir CSV kullandığında çıktı klasörünü ayrıca belirtmen gerekir; örnek raporlar varsayılan olarak değiştirilmez.
 
+## Dosya yazmadan ön kontrol
+
+~~~bash
+./.venv/bin/python main.py --input verilerim.csv --validate-only
+~~~
+
+`--validate-only` temizleme kurallarını çalıştırır ve veri kalitesi raporunu standart çıktıya JSON olarak yazar. Grafik, CSV veya başka bir dosya oluşturmaz; `--output-dir` gerekmez. Geçerli kayıt yoksa rapor yine JSON olarak döner, fakat çıkış kodu 2 olur. Dosya okunamıyorsa, başlık dışında kayıt yoksa veya sütunlar eksikse komut hata verir.
+
 ## Çıktılar
 
 - [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ve korelasyon. Grafikler kapalıyken de üretilir.
