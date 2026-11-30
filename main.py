@@ -22,16 +22,35 @@ COLORS = {"Adelie": "#12677B", "Chinstrap": "#A34331", "Gentoo": "#5F4690"}
 
 
 def clean_data(raw):
+    return clean_with_audit(raw)[0]
+
+
+def clean_with_audit(raw):
     data = raw.copy()
     for column in ("species", "island", "sex"):
         data[column] = data[column].astype("string").str.strip().replace("", pd.NA)
     data["sex"] = data["sex"].str.lower().fillna("unknown")
-    data[list(MEASUREMENTS)] = data[list(MEASUREMENTS)].apply(
-        pd.to_numeric, errors="coerce"
-    )
-    values = data[list(MEASUREMENTS)]
-    valid = np.isfinite(values).all(axis=1) & (values > 0).all(axis=1)
-    return data.loc[valid].dropna(subset=["species", "island"]).copy()
+    columns = list(MEASUREMENTS)
+    data[columns] = data[columns].apply(pd.to_numeric, errors="coerce")
+    values = data[columns].to_numpy(dtype=float, na_value=np.nan)
+    finite = np.isfinite(values)
+    reasons = {
+        "missing_or_non_numeric_measurement": np.isnan(values).any(axis=1),
+        "infinite_measurement": np.isinf(values).any(axis=1),
+        "non_positive_measurement": (finite & (values <= 0)).any(axis=1),
+        "missing_species": data["species"].isna().to_numpy(dtype=bool),
+        "missing_island": data["island"].isna().to_numpy(dtype=bool),
+    }
+    rejected = np.logical_or.reduce(list(reasons.values()))
+    audit = {
+        "excluded_by_reason": {name: int(mask.sum()) for name, mask in reasons.items()},
+        "excluded_row_details": [
+            {"data_row": int(index) + 1,
+             "reasons": [name for name, mask in reasons.items() if mask[index]]}
+            for index in np.flatnonzero(rejected)
+        ],
+    }
+    return data.loc[~rejected].copy(), audit
 
 
 def save_figure(fig, path):
@@ -132,7 +151,7 @@ def main(argv=None):
         parser.error("CSV'de eksik sütunlar: " + ", ".join(missing_columns))
     if raw.empty:
         parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
-    data = clean_data(raw)
+    data, audit = clean_with_audit(raw)
     if data.empty:
         parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
     measurements = data[list(MEASUREMENTS)]
@@ -151,6 +170,7 @@ def main(argv=None):
         "raw_missing_by_column": raw.isna().sum().to_dict(),
         "raw_exact_duplicates": int(raw.duplicated().sum()),
         "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
+        **audit,
     }
     out.mkdir(parents=True, exist_ok=True)
     data.to_csv(out / "penguins_clean.csv", index=False)
