@@ -36,3 +36,15 @@ class ManifestInputVerificationTests(unittest.TestCase):
                 main(verify + verify_input)
             self.assertEqual(error.exception.code, 2)
             self.assertIn("Değişmiş girdi", stderr.getvalue())
+
+    def test_manifest_verification_rejects_analysis_options(self):
+        for options in (("--delimiter", "tab"), ("--decimal", "comma"),
+                        ("--input", "input.csv"), ("--no-plots",)):
+            with self.subTest(options=options):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+                    main(["--verify-manifest", "run_manifest.json", *options])
+
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn("--verify-manifest yalnız başına veya --verify-input",
+                              stderr.getvalue())
