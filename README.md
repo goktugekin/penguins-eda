@@ -78,7 +78,7 @@ Varsayılan sütun ayırıcı virgül, ondalık işareti noktadır. Excel’den 
 ./.venv/bin/python main.py --input verilerim.csv --validate-only
 ~~~
 
-`--validate-only` temizleme kurallarını çalıştırır ve veri kalitesi raporunu standart çıktıya JSON olarak yazar. Grafik, CSV veya başka bir dosya oluşturmaz; `--output-dir` gerekmez. Geçerli kayıt yoksa rapor yine JSON olarak döner, fakat çıkış kodu 2 olur. Dosya okunamıyorsa, başlık dışında kayıt yoksa veya sütunlar eksikse komut hata verir.
+`--validate-only` temizleme kurallarını çalıştırır ve veri kalitesi raporunu standart çıktıya JSON olarak yazar. Grafik, CSV veya başka bir dosya oluşturmaz; `--output-dir` gerekmez. Geçerli kayıt yoksa veya dosyada yalnızca sütun başlıkları varsa komut yine JSON raporu yazar ve çıkış kodu 2 olur. Dosya okunamıyorsa veya gerekli sütunlar eksikse komut hata verir.
 
 ## Bir çalıştırmayı doğrula
 
