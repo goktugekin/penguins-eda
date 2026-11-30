@@ -70,6 +70,14 @@ Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` 
 ./.venv/bin/python main.py --no-plots --manifest --output-dir runs/dogrulama
 ~~~
 
+Başka bir çalıştırmanın dosyalarını yeniden analiz etmeden kontrol etmek için:
+
+~~~bash
+./.venv/bin/python main.py --verify-manifest runs/dogrulama/run_manifest.json
+~~~
+
+Komut listedeki analiz çıktılarını yerinde doğrular; eksik veya değişmiş dosya varsa hata verir. Başka dosya oluşturmaz, asıl CSV girdisini okumaz ve manifestin kimden geldiğini doğrulamaz.
+
 ## Çıktılar
 
 - [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ve korelasyon. Grafikler kapalıyken de üretilir.

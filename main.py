@@ -156,6 +156,51 @@ def write_summary(destination, quality, species, correlations):
     (destination / "analysis_summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def run_output_names(no_plots):
+    output_names = (
+        "penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
+        "island_by_species.csv", "correlations.csv", "data_quality.json",
+        "analysis_summary.md",
+    )
+    if not no_plots:
+        output_names += ("species_counts.png", "flipper_vs_mass.png",
+                         "measurement_distributions.png", "correlations.png")
+    return output_names
+
+
+def verify_manifest(path):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Manifest bir JSON nesnesi olmalı.")
+    options = manifest.get("options")
+    digests = manifest.get("output_sha256")
+    if not isinstance(options, dict) or type(options.get("no_plots")) is not bool:
+        raise ValueError("Manifestte geçerli grafik seçeneği yok.")
+    if not isinstance(digests, dict) or set(digests) != set(run_output_names(options["no_plots"])):
+        raise ValueError("Manifestte beklenmeyen veya eksik çıktı adları var.")
+    if any(
+        not isinstance(digest, str) or len(digest) != 64
+        or any(char not in "0123456789abcdef" for char in digest)
+        for digest in digests.values()
+    ):
+        raise ValueError("Manifestte geçersiz bir SHA-256 özeti var.")
+    problems = []
+    for name, expected in digests.items():
+        artifact = path.parent / name
+        if artifact.is_symlink() or not artifact.is_file():
+            problems.append(f"Eksik veya normal dosya değil: {name}")
+            continue
+        try:
+            with artifact.open("rb") as stream:
+                actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        except OSError:
+            problems.append(f"Okunamadı: {name}")
+            continue
+        if actual != expected:
+            problems.append(f"Değişmiş çıktı: {name}")
+    return len(digests), problems
+
+
 def write_manifest(destination, source_hash, output_names, no_plots):
     files = {}
     for name in output_names:
@@ -199,7 +244,25 @@ def main(argv=None):
         "--manifest", action="store_true",
         help="Girdi ve çıktı dosyalarının SHA-256 özetlerini yaz.",
     )
+    parser.add_argument(
+        "--verify-manifest", type=Path,
+        help="Bir analiz manifestine göre mevcut çıktı dosyalarını doğrula.",
+    )
     args = parser.parse_args(argv)
+
+    if args.verify_manifest is not None:
+        if args.input is not None or args.output_dir is not None or (
+            args.no_plots or args.validate_only or args.manifest
+        ):
+            parser.error("--verify-manifest yalnız başına kullanılmalı.")
+        try:
+            count, problems = verify_manifest(args.verify_manifest)
+        except (OSError, ValueError) as exc:
+            parser.error(f"Manifest okunamadı: {exc}")
+        if problems:
+            parser.error("\n".join(problems))
+        print(f"{count} çıktı dosyası doğrulandı.")
+        return
 
     if args.validate_only and (args.output_dir is not None or args.no_plots or args.manifest):
         parser.error("--validate-only, --output-dir, --no-plots veya --manifest ile kullanılamaz.")
@@ -208,14 +271,7 @@ def main(argv=None):
     source = args.input if args.input is not None else ROOT / "data" / "penguins.csv"
     out = args.output_dir if args.output_dir is not None else ROOT / "results"
     # A previous report may itself be used as input; never overwrite it.
-    output_names = (
-        "penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
-        "island_by_species.csv", "correlations.csv", "data_quality.json",
-        "analysis_summary.md",
-    )
-    if not args.no_plots:
-        output_names += ("species_counts.png", "flipper_vs_mass.png",
-                         "measurement_distributions.png", "correlations.png")
+    output_names = run_output_names(args.no_plots)
     destinations = output_names + (("run_manifest.json",) if args.manifest else ())
     if not args.validate_only and any(
         (out / name).resolve() == source.resolve() for name in destinations
