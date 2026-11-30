@@ -199,7 +199,14 @@ def run_output_names(no_plots):
     return output_names
 
 
-def verify_manifest(path):
+def valid_sha256(digest):
+    return (
+        isinstance(digest, str) and len(digest) == 64
+        and all(char in "0123456789abcdef" for char in digest)
+    )
+
+
+def verify_manifest(path, input_path=None):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise ValueError("Manifest bir JSON nesnesi olmalı.")
@@ -209,13 +216,21 @@ def verify_manifest(path):
         raise ValueError("Manifestte geçerli grafik seçeneği yok.")
     if not isinstance(digests, dict) or set(digests) != set(run_output_names(options["no_plots"])):
         raise ValueError("Manifestte beklenmeyen veya eksik çıktı adları var.")
-    if any(
-        not isinstance(digest, str) or len(digest) != 64
-        or any(char not in "0123456789abcdef" for char in digest)
-        for digest in digests.values()
-    ):
+    if not all(valid_sha256(digest) for digest in digests.values()):
         raise ValueError("Manifestte geçersiz bir SHA-256 özeti var.")
     problems = []
+    if input_path is not None:
+        expected_input = manifest.get("input_sha256")
+        if not valid_sha256(expected_input):
+            raise ValueError("Manifestte geçerli bir girdi SHA-256 özeti yok.")
+        try:
+            with input_path.open("rb") as stream:
+                actual_input = hashlib.file_digest(stream, "sha256").hexdigest()
+        except OSError as exc:
+            problems.append(f"Girdi dosyası okunamadı: {input_path} ({exc})")
+        else:
+            if actual_input != expected_input:
+                problems.append(f"Değişmiş girdi: {input_path}")
     for name, expected in digests.items():
         artifact = path.parent / name
         if artifact.is_symlink() or not artifact.is_file():
@@ -280,6 +295,10 @@ def main(argv=None):
         help="Bir analiz manifestine göre mevcut çıktı dosyalarını doğrula.",
     )
     parser.add_argument(
+        "--verify-input", type=Path,
+        help="--verify-manifest ile özgün CSV dosyasının SHA-256 özetini de doğrula.",
+    )
+    parser.add_argument(
         "--overwrite", action="store_true",
         help="Seçilen çıktı klasöründeki mevcut analiz dosyalarını değiştir.",
     )
@@ -292,6 +311,8 @@ def main(argv=None):
         help="Özel girdi dosyasındaki ondalık işareti (varsayılan: dot).",
     )
     args = parser.parse_args(argv)
+    if args.verify_input is not None and args.verify_manifest is None:
+        parser.error("--verify-input için --verify-manifest belirtmelisin.")
     if (args.delimiter is not None or args.decimal is not None) and args.input is None:
         parser.error("--delimiter ve --decimal için --input belirtmelisin.")
     delimiter_name = args.delimiter or "comma"
@@ -305,12 +326,14 @@ def main(argv=None):
         ):
             parser.error("--verify-manifest yalnız başına kullanılmalı.")
         try:
-            count, problems = verify_manifest(args.verify_manifest)
+            count, problems = verify_manifest(args.verify_manifest, args.verify_input)
         except (OSError, ValueError) as exc:
             parser.error(f"Manifest okunamadı: {exc}")
         if problems:
             parser.error("\n".join(problems))
         print(f"{count} çıktı dosyası doğrulandı.")
+        if args.verify_input is not None:
+            print("Girdi dosyası doğrulandı.")
         return
 
     if args.overwrite and args.output_dir is None:
