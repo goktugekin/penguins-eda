@@ -48,6 +48,8 @@ Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` kom
 
 Açıkça seçilen çıktı klasöründe bu çalıştırmanın üreteceği dosyalardan biri varsa komut mevcut çıktıları koruyarak durur. Üzerine yazmak istiyorsan `--overwrite` ekle. Bu seçenek yalnızca `--output-dir` ile kullanılabilir; varsayılan `results/` davranışı değişmez.
 
+GitHub Actions aynı sabit bağımlılıklarla testleri Linux ve Windows üzerinde ayrı ayrı çalıştırır.
+
 ## Kendi CSV dosyanı analiz et
 
 ~~~bash
