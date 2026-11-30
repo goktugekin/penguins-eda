@@ -116,7 +116,8 @@ def make_figures(data, correlations, destination):
         ax.set_yticks(range(len(short_names)), short_names)
         for (row, col), value in np.ndenumerate(correlations.to_numpy()):
             color = "white" if abs(value) > 0.62 else "#182638"
-            ax.text(col, row, f"{value:.2f}", ha="center", va="center", color=color)
+            label = f"{value:.2f}" if np.isfinite(value) else "—"
+            ax.text(col, row, label, ha="center", va="center", color=color)
         ax.set_title("Fiziksel ölçümler arasında Pearson korelasyonu")
         fig.colorbar(image, ax=ax, shrink=0.84, label="Pearson r")
         save_figure(fig, destination / "correlations.png")
@@ -403,8 +404,9 @@ def main(argv=None):
         })
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
     print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
-    print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: "
-          f"{correlations.loc['flipper_length_mm', 'body_mass_g']:.3f}")
+    coefficient = correlations.loc["flipper_length_mm", "body_mass_g"]
+    display = f"{coefficient:.3f}" if np.isfinite(coefficient) else "hesaplanamadı"
+    print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: {display}")
 
 
 if __name__ == "__main__":
