@@ -313,18 +313,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.verify_input is not None and args.verify_manifest is None:
         parser.error("--verify-input için --verify-manifest belirtmelisin.")
-    if (args.delimiter is not None or args.decimal is not None) and args.input is None:
-        parser.error("--delimiter ve --decimal için --input belirtmelisin.")
-    delimiter_name = args.delimiter or "comma"
-    decimal_name = args.decimal or "dot"
-    separator = {"comma": ",", "semicolon": ";", "tab": "\t"}[delimiter_name]
-    decimal_mark = "," if decimal_name == "comma" else "."
 
     if args.verify_manifest is not None:
-        if args.input is not None or args.output_dir is not None or (
-            args.no_plots or args.validate_only or args.manifest or args.overwrite
+        if (
+            args.input is not None or args.output_dir is not None
+            or args.delimiter is not None or args.decimal is not None
+            or args.no_plots or args.validate_only or args.manifest or args.overwrite
         ):
-            parser.error("--verify-manifest yalnız başına kullanılmalı.")
+            parser.error("--verify-manifest yalnız başına veya --verify-input ile kullanılmalı.")
         try:
             count, problems = verify_manifest(args.verify_manifest, args.verify_input)
         except (OSError, ValueError) as exc:
@@ -335,6 +331,13 @@ def main(argv=None):
         if args.verify_input is not None:
             print("Girdi dosyası doğrulandı.")
         return
+
+    if (args.delimiter is not None or args.decimal is not None) and args.input is None:
+        parser.error("--delimiter ve --decimal için --input belirtmelisin.")
+    delimiter_name = args.delimiter or "comma"
+    decimal_name = args.decimal or "dot"
+    separator = {"comma": ",", "semicolon": ";", "tab": "\t"}[delimiter_name]
+    decimal_mark = "," if decimal_name == "comma" else "."
 
     if args.overwrite and args.output_dir is None:
         parser.error("--overwrite için --output-dir belirtmelisin.")
