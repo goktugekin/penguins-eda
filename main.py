@@ -17,6 +17,7 @@ MEASUREMENTS = {
     "flipper_length_mm": "Yüzgeç uzunluğu (mm)",
     "body_mass_g": "Vücut kütlesi (g)",
 }
+FALLBACK_COLOR = "#64748B"
 COLORS = {"Adelie": "#12677B", "Chinstrap": "#A34331", "Gentoo": "#5F4690"}
 
 
@@ -51,7 +52,7 @@ def make_figures(data, correlations, destination):
         fig, ax = plt.subplots(figsize=(7, 4.3), layout="constrained")
         species_counts = data["species"].value_counts().sort_index()
         bars = ax.bar(species_counts.index, species_counts, color=[
-            COLORS[name] for name in species_counts.index
+            COLORS.get(name, FALLBACK_COLOR) for name in species_counts.index
         ], width=0.58)
         ax.bar_label(bars, padding=4)
         ax.set_ylim(0, species_counts.max() * 1.17)
@@ -63,7 +64,7 @@ def make_figures(data, correlations, destination):
         fig, ax = plt.subplots(figsize=(7, 4.8), layout="constrained")
         for name, group in data.groupby("species", sort=True):
             ax.scatter(group["flipper_length_mm"], group["body_mass_g"],
-                       label=name, color=COLORS[name], alpha=0.68, s=24)
+                       label=name, color=COLORS.get(name, FALLBACK_COLOR), alpha=0.68, s=24)
         ax.set(title="Yüzgeç uzunluğu ve vücut kütlesi",
                xlabel=MEASUREMENTS["flipper_length_mm"],
                ylabel=MEASUREMENTS["body_mass_g"])
@@ -97,8 +98,12 @@ def make_figures(data, correlations, destination):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "results",
-        help="Çıktı klasörü (varsayılan: proje içindeki results/).",
+        "--input", type=Path,
+        help="Palmer Penguins sütunlarını içeren yerel UTF-8 CSV dosyası.",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path,
+        help="Çıktı klasörü (örnek veri için varsayılan: results/).",
     )
     parser.add_argument(
         "--no-plots", action="store_true",
@@ -106,8 +111,30 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
-    raw = pd.read_csv(ROOT / "data" / "penguins.csv")
+    if args.input is not None and args.output_dir is None:
+        parser.error("--input kullanırken --output-dir belirtmelisin.")
+    source = args.input if args.input is not None else ROOT / "data" / "penguins.csv"
+    out = args.output_dir if args.output_dir is not None else ROOT / "results"
+    # A previous report may itself be used as input; never overwrite it.
+    output_names = ("penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
+                    "island_by_species.csv", "correlations.csv", "data_quality.json",
+                    "species_counts.png", "flipper_vs_mass.png",
+                    "measurement_distributions.png", "correlations.png")
+    if any((out / name).resolve() == source.resolve() for name in output_names):
+        parser.error("Girdi dosyası bir çıktı dosyasıyla aynı olamaz.")
+    try:
+        raw = pd.read_csv(source, encoding="utf-8-sig")
+    except (OSError, UnicodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+        parser.error(f"CSV okunamadı: {source} ({exc})")
+    required = ("species", "island", "sex", *MEASUREMENTS)
+    missing_columns = [column for column in required if column not in raw.columns]
+    if missing_columns:
+        parser.error("CSV'de eksik sütunlar: " + ", ".join(missing_columns))
+    if raw.empty:
+        parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
     data = clean_data(raw)
+    if data.empty:
+        parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
     measurements = data[list(MEASUREMENTS)]
     correlations = measurements.corr(method="pearson")
     by_species = data.groupby("species").agg(
@@ -125,7 +152,6 @@ def main(argv=None):
         "raw_exact_duplicates": int(raw.duplicated().sum()),
         "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
     }
-    out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
     data.to_csv(out / "penguins_clean.csv", index=False)
     measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
