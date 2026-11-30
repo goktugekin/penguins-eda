@@ -13,5 +13,26 @@
     "year": 0
   },
   "raw_exact_duplicates": 0,
-  "retained_unknown_sex": 9
+  "retained_unknown_sex": 9,
+  "excluded_by_reason": {
+    "missing_or_non_numeric_measurement": 2,
+    "infinite_measurement": 0,
+    "non_positive_measurement": 0,
+    "missing_species": 0,
+    "missing_island": 0
+  },
+  "excluded_row_details": [
+    {
+      "data_row": 4,
+      "reasons": [
+        "missing_or_non_numeric_measurement"
+      ]
+    },
+    {
+      "data_row": 272,
+      "reasons": [
+        "missing_or_non_numeric_measurement"
+      ]
+    }
+  ]
 }

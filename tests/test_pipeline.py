@@ -7,7 +7,7 @@ import unittest
 
 import pandas as pd
 
-from main import MEASUREMENTS, clean_data
+from main import MEASUREMENTS, clean_data, clean_with_audit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +75,8 @@ class ReportTests(unittest.TestCase):
                     self.assertEqual((quality["raw_rows"], quality["clean_rows"],
                                       quality["retained_unknown_sex"]), (344, 342, 9))
                     self.assertEqual(len(pd.read_csv(output / "penguins_clean.csv")), 342)
+                    self.assertEqual(quality["excluded_by_reason"]["missing_or_non_numeric_measurement"], 2)
+                    self.assertEqual(len(quality["excluded_row_details"]), quality["excluded_rows"])
 
 
 class CustomInputTests(unittest.TestCase):
@@ -133,3 +135,28 @@ class CustomInputTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2)
                     self.assertIn(expected, result.stderr)
                     self.assertEqual(source.read_text(encoding="utf-8"), "private input\n")
+
+
+class AuditTests(unittest.TestCase):
+    def test_audit_preserves_input_row_order_and_reports_multiple_reasons(self):
+        row = {"species": "Adelie", "island": "Island", "sex": "unknown",
+               **{column: 20 for column in MEASUREMENTS}}
+        raw = pd.DataFrame([
+            row,
+            {**row, "species": " ", "bill_length_mm": "invalid", "body_mass_g": -1},
+            {**row, "island": "", "flipper_length_mm": float("inf")},
+        ], index=[7, 7, 9])
+        cleaned, audit = clean_with_audit(raw)
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(audit["excluded_by_reason"], {
+            "missing_or_non_numeric_measurement": 1,
+            "infinite_measurement": 1,
+            "non_positive_measurement": 1,
+            "missing_species": 1,
+            "missing_island": 1,
+        })
+        self.assertEqual(audit["excluded_row_details"], [
+            {"data_row": 2, "reasons": ["missing_or_non_numeric_measurement",
+                                       "non_positive_measurement", "missing_species"]},
+            {"data_row": 3, "reasons": ["infinite_measurement", "missing_island"]},
+        ])
