@@ -42,7 +42,7 @@ Varsayılan çıktıları değiştirmeden deneme çalıştırmak için ayrı bir
 ./.venv/bin/python main.py --output-dir runs/deneme
 ~~~
 
-Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --output-dir runs/deneme` olarak çalıştır. Yalnızca CSV ve JSON raporları gerekiyorsa komuta `--no-plots` ekle. Ayrı klasör seçildiğinde `results/` altındaki örnek dosyalara yazılmaz.
+Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --output-dir runs/deneme` olarak çalıştır. Yalnızca CSV, JSON ve Markdown raporları gerekiyorsa komuta `--no-plots` ekle. Ayrı klasör seçildiğinde `results/` altındaki örnek dosyalara yazılmaz.
 
 Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` komutunu çalıştırarak temizleme ve rapor üretimini test edebilirsin.
 
@@ -55,6 +55,8 @@ Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` kom
 Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` ile kullan. Dosya UTF-8, virgülle ayrılmış ve şu başlıklara sahip olmalı: `species`, `island`, `sex`, `bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`. Ek sütunlar korunur. `sex` sütunundaki boş değerler `unknown` olarak tutulur. Özel bir CSV kullandığında çıktı klasörünü ayrıca belirtmen gerekir; örnek raporlar varsayılan olarak değiştirilmez.
 
 ## Çıktılar
+
+- [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ve korelasyon. Grafikler kapalıyken de üretilir.
 
 - [Temiz veri](results/penguins_clean.csv) ve [veri kalitesi raporu](results/data_quality.json)
 - [Ölçüm özeti](results/measurement_summary.csv), [tür bazında özet](results/species_summary.csv) ve [korelasyon tablosu](results/correlations.csv)
