@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -191,3 +192,26 @@ class ValidateOnlyTests(unittest.TestCase):
                     self.assertEqual(quality["excluded_by_reason"]["non_positive_measurement"],
                                      int(expected_code != 0))
                     self.assertEqual({entry.name for entry in root.iterdir()}, {"input.csv"})
+
+
+class ManifestTests(unittest.TestCase):
+    def test_manifest_hashes_only_files_generated_this_run(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            out.mkdir()
+            stale = out / "species_counts.png"
+            stale.write_bytes(b"leftover")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "main.py"), "--no-plots", "--manifest",
+                 "--output-dir", str(out)], capture_output=True, text=True, timeout=60
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["options"], {"no_plots": True})
+            source = ROOT / "data" / "penguins.csv"
+            self.assertEqual(manifest["input_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+            self.assertEqual(set(manifest["output_sha256"]), REPORTS)
+            for name, expected in manifest["output_sha256"].items():
+                self.assertEqual(hashlib.sha256((out / name).read_bytes()).hexdigest(), expected)
+            self.assertEqual(stale.read_bytes(), b"leftover")
+            self.assertNotIn(str(out), json.dumps(manifest))
