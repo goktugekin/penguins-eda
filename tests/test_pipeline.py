@@ -215,3 +215,35 @@ class ManifestTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((out / name).read_bytes()).hexdigest(), expected)
             self.assertEqual(stale.read_bytes(), b"leftover")
             self.assertNotIn(str(out), json.dumps(manifest))
+
+
+    def test_manifest_verification_detects_changed_missing_and_unsafe_entries(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            cli = [sys.executable, str(ROOT / "main.py")]
+            made = subprocess.run(
+                cli + ["--no-plots", "--manifest", "--output-dir", str(out)],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(made.returncode, 0, made.stderr)
+            manifest = out / "run_manifest.json"
+            command = cli + ["--verify-manifest", str(manifest)]
+            good = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            self.assertIn("7 çıktı dosyası doğrulandı.", good.stdout)
+
+            (out / "analysis_summary.md").write_text("changed", encoding="utf-8")
+            (out / "correlations.csv").unlink()
+            bad = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("Değişmiş çıktı: analysis_summary.md", bad.stderr)
+            self.assertIn("Eksik veya normal dosya değil: correlations.csv", bad.stderr)
+            self.assertEqual((out / "analysis_summary.md").read_text(encoding="utf-8"), "changed")
+            self.assertFalse((out / "correlations.csv").exists())
+
+            malformed = json.loads(manifest.read_text(encoding="utf-8"))
+            malformed["output_sha256"]["../outside.txt"] = "0" * 64
+            manifest.write_text(json.dumps(malformed), encoding="utf-8")
+            bad_manifest = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertEqual(bad_manifest.returncode, 2)
+            self.assertIn("beklenmeyen veya eksik çıktı adları", bad_manifest.stderr)
