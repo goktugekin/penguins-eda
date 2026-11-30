@@ -248,11 +248,15 @@ def main(argv=None):
         "--verify-manifest", type=Path,
         help="Bir analiz manifestine göre mevcut çıktı dosyalarını doğrula.",
     )
+    parser.add_argument(
+        "--overwrite", action="store_true",
+        help="Seçilen çıktı klasöründeki mevcut analiz dosyalarını değiştir.",
+    )
     args = parser.parse_args(argv)
 
     if args.verify_manifest is not None:
         if args.input is not None or args.output_dir is not None or (
-            args.no_plots or args.validate_only or args.manifest
+            args.no_plots or args.validate_only or args.manifest or args.overwrite
         ):
             parser.error("--verify-manifest yalnız başına kullanılmalı.")
         try:
@@ -264,6 +268,8 @@ def main(argv=None):
         print(f"{count} çıktı dosyası doğrulandı.")
         return
 
+    if args.overwrite and args.output_dir is None:
+        parser.error("--overwrite için --output-dir belirtmelisin.")
     if args.validate_only and (args.output_dir is not None or args.no_plots or args.manifest):
         parser.error("--validate-only, --output-dir, --no-plots veya --manifest ile kullanılamaz.")
     if args.input is not None and args.output_dir is None and not args.validate_only:
@@ -318,7 +324,21 @@ def main(argv=None):
         mean_bill_length_mm=("bill_length_mm", "mean"),
         mean_bill_depth_mm=("bill_depth_mm", "mean"),
     )
-    out.mkdir(parents=True, exist_ok=True)
+    if out.exists() and not out.is_dir():
+        parser.error(f"Çıktı konumu bir klasör değil: {out}")
+    blocked = [name for name in destinations if (out / name).is_symlink()
+               or ((out / name).exists() and not (out / name).is_file())]
+    if blocked:
+        parser.error("Bu çıktılar normal dosya değil: " + ", ".join(blocked))
+    if args.output_dir is not None and not args.overwrite:
+        existing = [name for name in destinations if (out / name).exists()]
+        if existing:
+            parser.error("Mevcut çıktılar korunuyor: " + ", ".join(existing)
+                         + ". Üzerine yazmak için --overwrite ekle.")
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        parser.error(f"Çıktı klasörü oluşturulamadı: {exc}")
     data.to_csv(out / "penguins_clean.csv", index=False)
     measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
     by_species.round(3).to_csv(out / "species_summary.csv")
