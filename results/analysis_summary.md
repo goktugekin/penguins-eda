@@ -19,4 +19,13 @@
 ## Korelasyon
 
 Tüm türler birlikte: yüzgeç uzunluğu ile kütle arasındaki Pearson r = **0.871**.
-Bu değer nedensellik göstermez.
+
+| Tür | Kayıt | Tür içi Pearson r |
+| --- | ---: | ---: |
+| Adelie | 151 | 0.468 |
+| Chinstrap | 68 | 0.642 |
+| Gentoo | 123 | 0.703 |
+
+Tür içi katsayılar en az üç kayıt ve her iki ölçümde değişkenlik gerektirir.
+Genel katsayı türlerin birbirinden farklı ölçüm dağılımlarını da yansıtabilir.
+Bu değerler nedensellik göstermez.
