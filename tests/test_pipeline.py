@@ -18,6 +18,7 @@ REPORTS = {
     "island_by_species.csv",
     "correlations.csv",
     "data_quality.json",
+    "analysis_summary.md",
 }
 PLOTS = {
     "species_counts.png",
@@ -75,6 +76,9 @@ class ReportTests(unittest.TestCase):
                     self.assertEqual((quality["raw_rows"], quality["clean_rows"],
                                       quality["retained_unknown_sex"]), (344, 342, 9))
                     self.assertEqual(len(pd.read_csv(output / "penguins_clean.csv")), 342)
+                    summary = (output / "analysis_summary.md").read_text(encoding="utf-8")
+                    self.assertIn("Analize alınan kayıt: 342", summary)
+                    self.assertIn("Pearson r = **0.871**", summary)
                     self.assertEqual(quality["excluded_by_reason"]["missing_or_non_numeric_measurement"], 2)
                     self.assertEqual(len(quality["excluded_row_details"]), quality["excluded_rows"])
 
@@ -85,7 +89,7 @@ class CustomInputTests(unittest.TestCase):
             source = Path(tmp) / "my penguins.csv"
             columns = ["species", "island", "sex", *MEASUREMENTS]
             pd.DataFrame([
-                ["Other", "Island", "unknown", 30, 15, 190, 3200],
+                ["Other|<test>", "Island", "unknown", 30, 15, 190, 3200],
                 ["Adelie", "Island", "female", 35, 18, 200, 3500],
             ], columns=columns).to_csv(source, index=False, encoding="utf-8-sig")
             out = Path(tmp) / "custom-output"
@@ -96,7 +100,10 @@ class CustomInputTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual({file.name for file in out.iterdir()}, REPORTS | PLOTS)
             clean = pd.read_csv(out / "penguins_clean.csv")
-            self.assertEqual(clean["species"].tolist(), ["Other", "Adelie"])
+            self.assertEqual(clean["species"].tolist(), ["Other|<test>", "Adelie"])
+            summary = (out / "analysis_summary.md").read_text(encoding="utf-8")
+            self.assertIn("Other&#124;&#60;test&#62;", summary)
+            self.assertNotIn("Other|<test>", summary)
 
     def test_invalid_csv_fails_without_writing_reports(self):
         with TemporaryDirectory() as tmp:
