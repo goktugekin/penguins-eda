@@ -167,3 +167,27 @@ class AuditTests(unittest.TestCase):
                                        "non_positive_measurement", "missing_species"]},
             {"data_row": 3, "reasons": ["infinite_measurement", "missing_island"]},
         ])
+
+
+class ValidateOnlyTests(unittest.TestCase):
+    def test_custom_input_reports_quality_to_stdout_without_writing(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "input.csv"
+            cols = ["species", "island", "sex", *MEASUREMENTS]
+            for measurement, expected_code in ((20, 0), (-1, 2)):
+                with self.subTest(measurement=measurement):
+                    pd.DataFrame(
+                        [["Adelie", "Island", "", measurement, 20, 200, 3500]],
+                        columns=cols,
+                    ).to_csv(path, index=False)
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "main.py"), "--input", str(path),
+                         "--validate-only"], cwd=tmp, capture_output=True, text=True, timeout=60
+                    )
+                    self.assertEqual(result.returncode, expected_code, result.stderr)
+                    quality = json.loads(result.stdout)
+                    self.assertEqual(quality["clean_rows"], int(expected_code == 0))
+                    self.assertEqual(quality["excluded_by_reason"]["non_positive_measurement"],
+                                     int(expected_code != 0))
+                    self.assertEqual({entry.name for entry in root.iterdir()}, {"input.csv"})
