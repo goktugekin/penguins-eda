@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import platform
+from tempfile import TemporaryDirectory
 
 import matplotlib
 matplotlib.use("Agg")
@@ -385,23 +386,36 @@ def main(argv=None):
         out.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         parser.error(f"Çıktı klasörü oluşturulamadı: {exc}")
-    data.to_csv(out / "penguins_clean.csv", index=False)
-    measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
-    by_species.round(3).to_csv(out / "species_summary.csv")
-    pd.crosstab(data["island"], data["species"]).to_csv(out / "island_by_species.csv")
-    correlations.round(4).to_csv(out / "correlations.csv", index_label="measurement")
-    (out / "data_quality.json").write_text(
-        json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    write_summary(out, missing, by_species, correlations, data)
-    if not args.no_plots:
-        make_figures(data, correlations, out)
-    if args.manifest:
-        write_manifest(out, source_hash, output_names, {
-            "no_plots": args.no_plots,
-            "delimiter": delimiter_name,
-            "decimal": decimal_name,
-        })
+    try:
+        with TemporaryDirectory(prefix=".penguins-", dir=out) as directory:
+            staging = Path(directory)
+            data.to_csv(staging / "penguins_clean.csv", index=False)
+            measurements.describe().T.to_csv(staging / "measurement_summary.csv", index_label="measurement")
+            by_species.round(3).to_csv(staging / "species_summary.csv")
+            pd.crosstab(data["island"], data["species"]).to_csv(staging / "island_by_species.csv")
+            correlations.round(4).to_csv(staging / "correlations.csv", index_label="measurement")
+            (staging / "data_quality.json").write_text(
+                json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+            write_summary(staging, missing, by_species, correlations, data)
+            if not args.no_plots:
+                make_figures(data, correlations, staging)
+            if args.manifest:
+                write_manifest(staging, source_hash, output_names, {
+                    "no_plots": args.no_plots,
+                    "delimiter": delimiter_name,
+                    "decimal": decimal_name,
+                })
+            if args.output_dir is not None and not args.overwrite:
+                existing = [name for name in destinations
+                            if (out / name).exists() or (out / name).is_symlink()]
+                if existing:
+                    parser.error("Mevcut çıktılar korunuyor: " + ", ".join(existing)
+                                 + ". Üzerine yazmak için --overwrite ekle.")
+            for name in destinations:
+                (staging / name).replace(out / name)
+    except OSError as exc:
+        parser.error(f"Analiz çıktıları yazılamadı: {exc}")
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
     print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
     coefficient = correlations.loc["flipper_length_mm", "body_mass_g"]
