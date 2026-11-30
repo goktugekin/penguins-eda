@@ -247,3 +247,32 @@ class ManifestTests(unittest.TestCase):
             bad_manifest = subprocess.run(command, capture_output=True, text=True, timeout=60)
             self.assertEqual(bad_manifest.returncode, 2)
             self.assertIn("beklenmeyen veya eksik çıktı adları", bad_manifest.stderr)
+
+
+class OutputProtectionTests(unittest.TestCase):
+    def test_explicit_output_is_preserved_unless_overwrite_is_set(self):
+        with TemporaryDirectory() as tmp:
+            destination = Path(tmp)
+            saved = destination / "data_quality.json"
+            saved.write_text("previous report", encoding="utf-8")
+            command = [sys.executable, str(ROOT / "main.py"), "--no-plots",
+                       "--output-dir", str(destination)]
+            blocked = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertEqual(blocked.returncode, 2)
+            self.assertIn("--overwrite", blocked.stderr)
+            self.assertEqual(saved.read_text(encoding="utf-8"), "previous report")
+            self.assertEqual(list(destination.iterdir()), [saved])
+
+            directory = destination / "correlations.csv"
+            directory.mkdir()
+            wrong_type = subprocess.run(command + ["--overwrite"], capture_output=True,
+                                        text=True, timeout=60)
+            self.assertEqual(wrong_type.returncode, 2)
+            self.assertIn("normal dosya değil: correlations.csv", wrong_type.stderr)
+            self.assertEqual(saved.read_text(encoding="utf-8"), "previous report")
+            directory.rmdir()
+
+            permitted = subprocess.run(command + ["--overwrite"], capture_output=True,
+                                       text=True, timeout=60)
+            self.assertEqual(permitted.returncode, 0, permitted.stderr)
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["clean_rows"], 342)
