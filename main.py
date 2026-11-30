@@ -167,9 +167,15 @@ def main(argv=None):
         "--no-plots", action="store_true",
         help="PNG üretmeden yalnızca CSV, JSON ve Markdown raporlarını yaz.",
     )
+    parser.add_argument(
+        "--validate-only", action="store_true",
+        help="Dosya yazmadan veri kalitesi raporunu stdout’a JSON olarak ver.",
+    )
     args = parser.parse_args(argv)
 
-    if args.input is not None and args.output_dir is None:
+    if args.validate_only and (args.output_dir is not None or args.no_plots):
+        parser.error("--validate-only, --output-dir veya --no-plots ile kullanılamaz.")
+    if args.input is not None and args.output_dir is None and not args.validate_only:
         parser.error("--input kullanırken --output-dir belirtmelisin.")
     source = args.input if args.input is not None else ROOT / "data" / "penguins.csv"
     out = args.output_dir if args.output_dir is not None else ROOT / "results"
@@ -179,7 +185,9 @@ def main(argv=None):
                     "analysis_summary.md",
                     "species_counts.png", "flipper_vs_mass.png",
                     "measurement_distributions.png", "correlations.png")
-    if any((out / name).resolve() == source.resolve() for name in output_names):
+    if not args.validate_only and any(
+        (out / name).resolve() == source.resolve() for name in output_names
+    ):
         parser.error("Girdi dosyası bir çıktı dosyasıyla aynı olamaz.")
     try:
         raw = pd.read_csv(source, encoding="utf-8-sig")
@@ -192,6 +200,20 @@ def main(argv=None):
     if raw.empty:
         parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
     data, audit = clean_with_audit(raw)
+    missing = {
+        "raw_rows": len(raw),
+        "clean_rows": len(data),
+        "excluded_rows": len(raw) - len(data),
+        "raw_missing_by_column": raw.isna().sum().to_dict(),
+        "raw_exact_duplicates": int(raw.duplicated().sum()),
+        "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
+        **audit,
+    }
+    if args.validate_only:
+        print(json.dumps(missing, indent=2, ensure_ascii=False))
+        if data.empty:
+            raise SystemExit(2)
+        return
     if data.empty:
         parser.error("CSV'de analiz edilebilecek geçerli gözlem yok.")
     measurements = data[list(MEASUREMENTS)]
@@ -203,15 +225,6 @@ def main(argv=None):
         mean_bill_length_mm=("bill_length_mm", "mean"),
         mean_bill_depth_mm=("bill_depth_mm", "mean"),
     )
-    missing = {
-        "raw_rows": len(raw),
-        "clean_rows": len(data),
-        "excluded_rows": len(raw) - len(data),
-        "raw_missing_by_column": raw.isna().sum().to_dict(),
-        "raw_exact_duplicates": int(raw.duplicated().sum()),
-        "retained_unknown_sex": int(data["sex"].eq("unknown").sum()),
-        **audit,
-    }
     out.mkdir(parents=True, exist_ok=True)
     data.to_csv(out / "penguins_clean.csv", index=False)
     measurements.describe().T.to_csv(out / "measurement_summary.csv", index_label="measurement")
