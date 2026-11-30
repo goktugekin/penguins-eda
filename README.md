@@ -44,7 +44,19 @@ Varsayılan çıktıları değiştirmeden deneme çalıştırmak için ayrı bir
 
 Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --output-dir runs/deneme` olarak çalıştır. Yalnızca CSV, JSON ve Markdown raporları gerekiyorsa komuta `--no-plots` ekle. Ayrı klasör seçildiğinde `results/` altındaki örnek dosyalara yazılmaz.
 
-Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` komutunu çalıştırarak temizleme ve rapor üretimini test edebilirsin.
+Temizleme ve rapor üretimi testlerini proje klasöründe çalıştır.
+
+Windows PowerShell
+
+~~~powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+~~~
+
+macOS ve Linux
+
+~~~bash
+./.venv/bin/python -m unittest discover -s tests -v
+~~~
 
 Açıkça seçilen çıktı klasöründe bu çalıştırmanın üreteceği dosyalardan biri varsa komut mevcut çıktıları koruyarak durur. Üzerine yazmak istiyorsan `--overwrite` ekle. Bu seçenek yalnızca `--output-dir` ile kullanılabilir; varsayılan `results/` davranışı değişmez.
 
