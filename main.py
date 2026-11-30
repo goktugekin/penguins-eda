@@ -335,6 +335,8 @@ def main(argv=None):
             raw = pd.read_csv(source, encoding="utf-8-sig", sep=separator)
     except (OSError, UnicodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         parser.error(f"CSV okunamadı: {source} ({exc})")
+    if not isinstance(raw.index, pd.RangeIndex):
+        parser.error("CSV satırlarında başlıkta belirtilenden fazla alan var.")
     required = ("species", "island", "sex", *MEASUREMENTS)
     missing_columns = [column for column in required if column not in raw.columns]
     if missing_columns:
