@@ -94,7 +94,13 @@ Başka bir çalıştırmanın dosyalarını yeniden analiz etmeden kontrol etmek
 ./.venv/bin/python main.py --verify-manifest runs/dogrulama/run_manifest.json
 ~~~
 
-Komut listedeki analiz çıktılarını yerinde doğrular; eksik veya değişmiş dosya varsa hata verir. Başka dosya oluşturmaz, asıl CSV girdisini okumaz ve manifestin kimden geldiğini doğrulamaz.
+Komut listedeki analiz çıktılarını yerinde doğrular. Eksik veya değişmiş dosya varsa hata verir. Özgün CSV dosyasının özetini de karşılaştırmak için dosyayı `--verify-input` ile belirt.
+
+~~~bash
+./.venv/bin/python main.py --verify-manifest runs/dogrulama/run_manifest.json --verify-input data/penguins.csv
+~~~
+
+Doğrulama hiçbir dosya oluşturmaz ve manifestin kimden geldiğini doğrulamaz.
 
 ## Çıktılar
 
