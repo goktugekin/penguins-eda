@@ -8,7 +8,7 @@ import unittest
 
 import pandas as pd
 
-from main import MEASUREMENTS, clean_data, clean_with_audit
+from main import MEASUREMENTS, clean_data, clean_with_audit, within_species_correlations
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +80,7 @@ class ReportTests(unittest.TestCase):
                     summary = (output / "analysis_summary.md").read_text(encoding="utf-8")
                     self.assertIn("Analize alınan kayıt: 342", summary)
                     self.assertIn("Pearson r = **0.871**", summary)
+                    self.assertIn("Tür içi Pearson r", summary)
                     self.assertEqual(quality["excluded_by_reason"]["missing_or_non_numeric_measurement"], 2)
                     self.assertEqual(len(quality["excluded_row_details"]), quality["excluded_rows"])
 
@@ -276,3 +277,18 @@ class OutputProtectionTests(unittest.TestCase):
                                        text=True, timeout=60)
             self.assertEqual(permitted.returncode, 0, permitted.stderr)
             self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["clean_rows"], 342)
+
+
+class SpeciesCorrelationTests(unittest.TestCase):
+    def test_group_correlation_is_not_reported_for_sparse_or_constant_groups(self):
+        data = pd.DataFrame({
+            "species": ["A", "A", "A", "B", "B", "C", "C", "C"],
+            "flipper_length_mm": [1, 2, 3, 1, 2, 5, 5, 5],
+            "body_mass_g": [3, 2, 1, 2, 1, 1, 2, 3],
+        })
+        rows = within_species_correlations(data)
+        self.assertEqual([(name, n) for name, n, _ in rows],
+                         [("A", 3), ("B", 2), ("C", 3)])
+        self.assertAlmostEqual(rows[0][2], -1.0)
+        self.assertTrue(pd.isna(rows[1][2]))
+        self.assertTrue(pd.isna(rows[2][2]))
