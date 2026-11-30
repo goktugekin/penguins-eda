@@ -1,8 +1,11 @@
 """Palmer Penguins ölçümlerini temizle, özetle ve görselleştir."""
 
 import argparse
+import hashlib
+import io
 import json
 from pathlib import Path
+import platform
 
 import matplotlib
 matplotlib.use("Agg")
@@ -153,6 +156,27 @@ def write_summary(destination, quality, species, correlations):
     (destination / "analysis_summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def write_manifest(destination, source_hash, output_names, no_plots):
+    files = {}
+    for name in output_names:
+        with (destination / name).open("rb") as artifact:
+            files[name] = hashlib.file_digest(artifact, "sha256").hexdigest()
+    manifest = {
+        "input_sha256": source_hash,
+        "options": {"no_plots": no_plots},
+        "versions": {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "matplotlib": matplotlib.__version__,
+        },
+        "output_sha256": files,
+    }
+    (destination / "run_manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -171,26 +195,39 @@ def main(argv=None):
         "--validate-only", action="store_true",
         help="Dosya yazmadan veri kalitesi raporunu stdout’a JSON olarak ver.",
     )
+    parser.add_argument(
+        "--manifest", action="store_true",
+        help="Girdi ve çıktı dosyalarının SHA-256 özetlerini yaz.",
+    )
     args = parser.parse_args(argv)
 
-    if args.validate_only and (args.output_dir is not None or args.no_plots):
-        parser.error("--validate-only, --output-dir veya --no-plots ile kullanılamaz.")
+    if args.validate_only and (args.output_dir is not None or args.no_plots or args.manifest):
+        parser.error("--validate-only, --output-dir, --no-plots veya --manifest ile kullanılamaz.")
     if args.input is not None and args.output_dir is None and not args.validate_only:
         parser.error("--input kullanırken --output-dir belirtmelisin.")
     source = args.input if args.input is not None else ROOT / "data" / "penguins.csv"
     out = args.output_dir if args.output_dir is not None else ROOT / "results"
     # A previous report may itself be used as input; never overwrite it.
-    output_names = ("penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
-                    "island_by_species.csv", "correlations.csv", "data_quality.json",
-                    "analysis_summary.md",
-                    "species_counts.png", "flipper_vs_mass.png",
-                    "measurement_distributions.png", "correlations.png")
+    output_names = (
+        "penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
+        "island_by_species.csv", "correlations.csv", "data_quality.json",
+        "analysis_summary.md",
+    )
+    if not args.no_plots:
+        output_names += ("species_counts.png", "flipper_vs_mass.png",
+                         "measurement_distributions.png", "correlations.png")
+    destinations = output_names + (("run_manifest.json",) if args.manifest else ())
     if not args.validate_only and any(
-        (out / name).resolve() == source.resolve() for name in output_names
+        (out / name).resolve() == source.resolve() for name in destinations
     ):
         parser.error("Girdi dosyası bir çıktı dosyasıyla aynı olamaz.")
     try:
-        raw = pd.read_csv(source, encoding="utf-8-sig")
+        if args.manifest:
+            source_bytes = source.read_bytes()
+            source_hash = hashlib.sha256(source_bytes).hexdigest()
+            raw = pd.read_csv(io.BytesIO(source_bytes), encoding="utf-8-sig")
+        else:
+            raw = pd.read_csv(source, encoding="utf-8-sig")
     except (OSError, UnicodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         parser.error(f"CSV okunamadı: {source} ({exc})")
     required = ("species", "island", "sex", *MEASUREMENTS)
@@ -237,6 +274,8 @@ def main(argv=None):
     write_summary(out, missing, by_species, correlations)
     if not args.no_plots:
         make_figures(data, correlations, out)
+    if args.manifest:
+        write_manifest(out, source_hash, output_names, args.no_plots)
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
     print(f"Cinsiyeti bilinmeyen ve korunan gözlem: {missing['retained_unknown_sex']}")
     print(f"Yüzgeç uzunluğu ve vücut kütlesi korelasyonu: "
