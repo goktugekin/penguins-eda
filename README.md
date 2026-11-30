@@ -60,6 +60,8 @@ Windows PowerShell’de aynı seçenekleri `./.venv/Scripts/python.exe main.py` 
 - [Ölçüm özeti](results/measurement_summary.csv), [tür bazında özet](results/species_summary.csv) ve [korelasyon tablosu](results/correlations.csv)
 - [Tür sayıları](results/species_counts.png), [ölçüm histogramları](results/measurement_distributions.png), [saçılım grafiği](results/flipper_vs_mass.png) ve [korelasyon haritası](results/correlations.png)
 
+`data_quality.json` içindeki `excluded_by_reason` alanı neden başına kaç kaydın elendiğini, `excluded_row_details` ise hangi kaydın hangi nedenlerle elendiğini gösterir. `data_row` başlık hariç, okunan ilk veri kaydı 1 olacak şekilde numaralanır; fiziksel dosya satırı değildir. Bir kayıt birden fazla neden taşıyabilir, bu yüzden neden başına sayılar toplandığında toplam elenen kayıt sayısı aşılabilir. Rapor, elenen kayıtların ham değerlerini içermez.
+
 ## Veri kaynağı
 
 Horst, A. M., Hill, A. P. ve Gorman, K. B. (2020). *palmerpenguins: Palmer Archipelago (Antarctica) penguin data*. Veri CC0 koşullarıyla dağıtılır. Özgün CSV pakete dahil. [Proje ve lisans](https://allisonhorst.github.io/palmerpenguins/) · [Kaynak CSV](https://github.com/allisonhorst/palmerpenguins/blob/main/inst/extdata/penguins.csv)
