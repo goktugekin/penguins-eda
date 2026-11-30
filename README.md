@@ -26,7 +26,15 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ~~~
 
-macOS ve Linux'ta ortamı **python3.12 -m venv .venv** ile oluşturup çalıştırılabilir dosya olarak **.venv/bin/python** kullanabilirsin. Çıktılar her çalıştırmada **results/** klasörüne yazılır.
+macOS ve Linux'ta şu komutları çalıştır.
+
+~~~bash
+python3.12 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python main.py
+~~~
+
+Çıktılar her çalıştırmada **results/** klasörüne yazılır.
 
 ## Çıktılar
 
