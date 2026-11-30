@@ -114,6 +114,45 @@ def make_figures(data, correlations, destination):
         save_figure(fig, destination / "correlations.png")
 
 
+def markdown_cell(value):
+    text = " ".join(str(value).split())
+    special = set("\\|`*_<>&[]()~")
+    return "".join(f"&#{ord(char)};" if char in special else char for char in text)
+
+
+def write_summary(destination, quality, species, correlations):
+    lines = [
+        "# Palmer Penguins analiz özeti",
+        "",
+        "## Veri kalitesi",
+        "",
+        f"- Ham kayıt: {quality['raw_rows']}",
+        f"- Analize alınan kayıt: {quality['clean_rows']}",
+        f"- Elenen kayıt: {quality['excluded_rows']}",
+        f"- Cinsiyeti bilinmeyen ve korunan kayıt: {quality['retained_unknown_sex']}",
+        "- Ayrıntılar: [veri kalitesi raporu](data_quality.json).",
+        "",
+        "## Türlere göre ölçümler",
+        "",
+        "| Tür | Kayıt | Ort. kütle (g) | Ort. yüzgeç (mm) |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for name, row in species.iterrows():
+        lines.append(
+            f"| {markdown_cell(name)} | {int(row['observations'])} | "
+            f"{row['mean_body_mass_g']:.1f} | {row['mean_flipper_length_mm']:.1f} |"
+        )
+    coefficient = correlations.loc["flipper_length_mm", "body_mass_g"]
+    summary = (
+        f"Tüm türler birlikte: yüzgeç uzunluğu ile kütle arasındaki Pearson r = **{coefficient:.3f}**."
+        if np.isfinite(coefficient)
+        else "Yüzgeç uzunluğu ile kütle arasındaki korelasyon bu veride hesaplanamadı."
+    )
+    lines.extend(["", "## Korelasyon", "", summary,
+                  "Bu değer nedensellik göstermez.", ""])
+    (destination / "analysis_summary.md").write_text("\n".join(lines), encoding="utf-8")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -126,7 +165,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--no-plots", action="store_true",
-        help="PNG üretmeden yalnızca CSV ve JSON raporlarını yaz.",
+        help="PNG üretmeden yalnızca CSV, JSON ve Markdown raporlarını yaz.",
     )
     args = parser.parse_args(argv)
 
@@ -137,6 +176,7 @@ def main(argv=None):
     # A previous report may itself be used as input; never overwrite it.
     output_names = ("penguins_clean.csv", "measurement_summary.csv", "species_summary.csv",
                     "island_by_species.csv", "correlations.csv", "data_quality.json",
+                    "analysis_summary.md",
                     "species_counts.png", "flipper_vs_mass.png",
                     "measurement_distributions.png", "correlations.png")
     if any((out / name).resolve() == source.resolve() for name in output_names):
@@ -181,6 +221,7 @@ def main(argv=None):
     (out / "data_quality.json").write_text(
         json.dumps(missing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    write_summary(out, missing, by_species, correlations)
     if not args.no_plots:
         make_figures(data, correlations, out)
     print(f"Gözlem sayısı: {len(raw)} ham, {len(data)} temiz")
