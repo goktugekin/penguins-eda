@@ -100,6 +100,14 @@ Komut listedeki analiz çıktılarını yerinde doğrular. Eksik veya değişmi�
 ./.venv/bin/python main.py --verify-manifest runs/dogrulama/run_manifest.json --verify-input data/penguins.csv
 ~~~
 
+Windows PowerShell’de girdi ve çıktı doğrulamasını şu komutla çalıştır.
+
+~~~powershell
+.\.venv\Scripts\python.exe main.py --verify-manifest runs/dogrulama/run_manifest.json --verify-input data/penguins.csv
+~~~
+
+Girdi doğrulaması dosyanın baytlarını karşılaştırır. CSV başka bir klasörde veya başka bir adla durabilir. Excel’de yeniden kaydetmek, satır sonlarını dönüştürmek ya da dosyanın kodlamasını değiştirmek ölçümler aynı kalsa bile SHA-256 özetini değiştirebilir.
+
 Doğrulama hiçbir dosya oluşturmaz ve manifestin kimden geldiğini doğrulamaz.
 
 ## Çıktılar
