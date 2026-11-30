@@ -46,6 +46,8 @@ Windows PowerShell’de aynı komutu `./.venv/Scripts/python.exe main.py --outpu
 
 Sanal ortamın Python yorumlayıcısıyla `-m unittest discover -s tests -v` komutunu çalıştırarak temizleme ve rapor üretimini test edebilirsin.
 
+Açıkça seçilen çıktı klasöründe bu çalıştırmanın üreteceği dosyalardan biri varsa komut mevcut çıktıları koruyarak durur. Üzerine yazmak istiyorsan `--overwrite` ekle. Bu seçenek yalnızca `--output-dir` ile kullanılabilir; varsayılan `results/` davranışı değişmez.
+
 ## Kendi CSV dosyanı analiz et
 
 ~~~bash
