@@ -84,7 +84,7 @@ Komut listedeki analiz çıktılarını yerinde doğrular; eksik veya değişmi�
 
 ## Çıktılar
 
-- [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ve korelasyon. Grafikler kapalıyken de üretilir.
+- [Okunabilir analiz özeti](results/analysis_summary.md): veri kalitesi, tür bazında temel ölçümler ile genel ve tür içi korelasyonlar. Grafikler kapalıyken de üretilir.
 
 - [Temiz veri](results/penguins_clean.csv) ve [veri kalitesi raporu](results/data_quality.json)
 - [Ölçüm özeti](results/measurement_summary.csv), [tür bazında özet](results/species_summary.csv) ve [korelasyon tablosu](results/correlations.csv)
