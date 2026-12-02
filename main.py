@@ -1,6 +1,7 @@
 """Palmer Penguins ölçümlerini temizle, özetle ve görselleştir."""
 
 import argparse
+from collections import Counter
 import hashlib
 import io
 import json
@@ -27,6 +28,20 @@ COLORS = {"Adelie": "#12677B", "Chinstrap": "#A34331", "Gentoo": "#5F4690"}
 
 def clean_data(raw):
     return clean_with_audit(raw)[0]
+
+
+def read_penguin_csv(stream, separator):
+    # Pandas renames duplicate headers when treating the first row as a header.
+    header = pd.read_csv(
+        stream, sep=separator, header=None, nrows=1, dtype=str, keep_default_na=False
+    )
+    duplicates = [
+        name for name, count in Counter(header.iloc[0]).items() if name and count > 1
+    ]
+    if duplicates:
+        raise ValueError("CSV'de tekrar eden sütun adları: " + ", ".join(map(repr, duplicates)))
+    stream.seek(0)
+    return pd.read_csv(stream, sep=separator)
 
 
 def clean_with_audit(raw, decimal_mark="."):
@@ -358,10 +373,12 @@ def main(argv=None):
         if args.manifest:
             source_bytes = source.read_bytes()
             source_hash = hashlib.sha256(source_bytes).hexdigest()
-            raw = pd.read_csv(io.BytesIO(source_bytes), encoding="utf-8-sig", sep=separator)
+            with io.TextIOWrapper(io.BytesIO(source_bytes), encoding="utf-8-sig", newline="") as stream:
+                raw = read_penguin_csv(stream, separator)
         else:
-            raw = pd.read_csv(source, encoding="utf-8-sig", sep=separator)
-    except (OSError, UnicodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+            with source.open(encoding="utf-8-sig", newline="") as stream:
+                raw = read_penguin_csv(stream, separator)
+    except (OSError, ValueError) as exc:
         parser.error(f"CSV okunamadı: {source} ({exc})")
     if len(raw.index) and not isinstance(raw.index, pd.RangeIndex):
         parser.error("CSV satırlarında başlıkta belirtilenden fazla alan var.")
